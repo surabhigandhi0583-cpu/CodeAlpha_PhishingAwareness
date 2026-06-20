@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PhishGuard — Phishing Awareness Training</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-void: #07090c;
+    --bg-panel: #0d1117;
+    --bg-panel-2: #11161d;
+    --line: #1d2530;
+    --line-bright: #2a3441;
+    --text-primary: #e8edf3;
+    --text-dim: #7d8a9a;
+    --text-faint: #4a5568;
+    --alert-red: #ff4757;
+    --alert-red-dim: #5c1a22;
+    --safe-green: #2ee6a8;
+    --safe-green-dim: #0f3d31;
+    --warn-amber: #ffb84d;
+    --link-cyan: #4dd8ff;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Sora', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg-void);
+    color: var(--text-primary);
+    font-family: var(--sans);
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(circle at 20% 20%, rgba(255,71,87,0.04) 0%, transparent 40%),
+      radial-gradient(circle at 80% 70%, rgba(77,216,255,0.04) 0%, transparent 40%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .scanlines {
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(255,255,255,0.012) 0px,
+      rgba(255,255,255,0.012) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.5;
+  }
+
+  .wrap { position: relative; z-index: 2; max-width: 980px; margin: 0 auto; padding: 0 24px; }
+
+  /* ───── Progress rail ───── */
+  .rail {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--bg-panel);
+    z-index: 100;
+  }
+  .rail-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--alert-red), var(--warn-amber));
+    transition: width 0.1s ease-out;
+  }
+
+  /* ───── Top bar ───── */
+  .topbar {
+    position: fixed;
+    top: 3px; left: 0; right: 0;
+    z-index: 90;
+    background: rgba(7,9,12,0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+    padding: 14px 0;
+  }
+  .topbar-inner {
+    max-width: 980px; margin: 0 auto; padding: 0 24px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 14px; letter-spacing: 0.5px; }
+  .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--alert-red); box-shadow: 0 0 12px var(--alert-red); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+  .module-tag { font-family: var(--mono); font-size: 11px; color: var(--text-faint); border: 1px solid var(--line-bright); padding: 4px 10px; border-radius: 20px; }
+
+  /* ───── Hero ───── */
+  .hero {
+    min-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-top: 80px;
+    position: relative;
+  }
+  .hero-eyebrow {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--alert-red);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 24px;
+    opacity: 0;
+    animation: fadeUp 0.8s ease-out 0.1s forwards;
+  }
+  .hero h1 {
+    font-family: var(--sans);
+    font-weight: 800;
+    font-size: clamp(2.6rem, 7vw, 5.2rem);
+    line-height: 1.02;
+    letter-spacing: -0.02em;
+    opacity: 0;
+    animation: fadeUp 0.8s ease-out 0.25s forwards;
+  }
+  .hero h1 .glitch { color: var(--alert-red); position: relative; display: inline-block; }
+  .hero-sub {
+    margin-top: 28px;
+    font-size: 1.15rem;
+    color: var(--text-dim);
+    max-width: 560px;
+    opacity: 0;
+    animation: fadeUp 0.8s ease-out 0.4s forwards;
+  }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+  .hero-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    margin-top: 56px;
+    border: 1px solid var(--line);
+    background: var(--line);
+    opacity: 0;
+    animation: fadeUp 0.8s ease-out 0.55s forwards;
+  }
+  .stat { background: var(--bg-panel); padding: 24px 20px; }
+  .stat-num { font-family: var(--mono); font-size: 2.2rem; font-weight: 700; color: var(--alert-red); }
+  .stat-label { font-size: 12px; color: var(--text-faint); margin-top: 6px; letter-spacing: 0.3px; }
+
+  .scroll-cue {
+    position: absolute;
+    bottom: 28px; left: 24px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-faint);
+    display: flex; align-items: center; gap: 8px;
+    opacity: 0;
+    animation: fadeUp 0.8s ease-out 0.7s forwards;
+  }
+  .scroll-cue::after {
+    content: '↓'; animation: bob 1.6s infinite;
+  }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+
+  /* ───── Section shell ───── */
+  section { padding: 110px 0; position: relative; }
+  .section-head { margin-bottom: 56px; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--link-cyan);
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+  h2 {
+    font-size: clamp(1.8rem, 4vw, 2.6rem);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    max-width: 700px;
+  }
+  .section-intro { margin-top: 18px; color: var(--text-dim); max-width: 620px; font-size: 1.02rem; }
+
+  .reveal { opacity: 0; transform: translateY(28px); transition: opacity 0.7s ease-out, transform 0.7s ease-out; }
+  .reveal.visible { opacity: 1; transform: translateY(0); }
+
+  /* ───── Anatomy of an email (interactive) ───── */
+  .mail-frame {
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .mail-bar {
+    background: var(--bg-panel-2);
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--line);
+    display: flex; gap: 8px; align-items: center;
+  }
+  .mail-bar span { width: 10px; height: 10px; border-radius: 50%; background: var(--line-bright); }
+  .mail-bar .tag { margin-left: 12px; font-family: var(--mono); font-size: 11px; color: var(--text-faint); }
+  .mail-body { padding: 28px 28px 32px; font-size: 0.95rem; }
+  .mail-row { display: flex; gap: 12px; margin-bottom: 10px; font-size: 0.88rem; color: var(--text-dim); }
+  .mail-row b { color: var(--text-primary); min-width: 64px; font-weight: 600; }
+  .hotspot {
+    position: relative;
+    cursor: pointer;
+    border-bottom: 1.5px dashed var(--warn-amber);
+    transition: background 0.2s;
+  }
+  .hotspot:hover { background: rgba(255,184,77,0.12); }
+  .hotspot.active { background: rgba(255,71,87,0.18); border-bottom-color: var(--alert-red); }
+  .mail-divider { border-top: 1px solid var(--line); margin: 20px 0; }
+  .mail-greeting { margin-bottom: 14px; }
+  .mail-cta {
+    display: inline-block;
+    margin: 18px 0;
+    padding: 12px 26px;
+    background: var(--alert-red);
+    color: #fff;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+    border: none;
+  }
+  .annotation-panel {
+    margin-top: 24px;
+    border: 1px solid var(--line-bright);
+    border-radius: 12px;
+    background: var(--bg-panel-2);
+    padding: 20px 22px;
+    min-height: 86px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .annotation-panel .icon { font-family: var(--mono); font-size: 13px; color: var(--alert-red); flex-shrink: 0; padding-top: 2px; }
+  .annotation-panel p { color: var(--text-dim); font-size: 0.92rem; }
+  .annotation-panel .placeholder { color: var(--text-faint); font-style: italic; }
+  .annotation-panel strong { color: var(--text-primary); }
+
+  /* ───── Tactics grid ───── */
+  .tactics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+  }
+  .tactic-card {
+    background: var(--bg-panel);
+    padding: 28px 24px;
+    transition: background 0.25s;
+  }
+  .tactic-card:hover { background: var(--bg-panel-2); }
+  .tactic-num { font-family: var(--mono); font-size: 11px; color: var(--text-faint); letter-spacing: 1px; }
+  .tactic-card h3 { font-size: 1.08rem; margin: 12px 0 8px; font-weight: 600; }
+  .tactic-card p { font-size: 0.88rem; color: var(--text-dim); }
+
+  /* ───── Real world examples / carousel-ish ───── */
+  .case-list { display: flex; flex-direction: column; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .case {
+    background: var(--bg-panel);
+    padding: 24px 26px;
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  .case-year { font-family: var(--mono); color: var(--alert-red); font-size: 0.95rem; padding-top: 2px; }
+  .case h4 { font-size: 1.02rem; font-weight: 600; margin-bottom: 6px; }
+  .case p { font-size: 0.9rem; color: var(--text-dim); }
+  @media (max-width: 640px) { .case { grid-template-columns: 1fr; gap: 6px; } }
+
+  /* ───── Checklist ───── */
+  .checklist {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 14px;
+    margin-top: 8px;
+  }
+  .check-item {
+    display: flex;
+    gap: 14px;
+    padding: 18px;
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .check-mark {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--safe-green-dim);
+    color: var(--safe-green);
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .check-item p { font-size: 0.9rem; color: var(--text-dim); }
+  .check-item strong { color: var(--text-primary); display: block; margin-bottom: 4px; font-size: 0.95rem; }
+
+  /* ───── Quiz ───── */
+  .quiz-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 32px 32px 28px;
+  }
+  .quiz-progress { font-family: var(--mono); font-size: 12px; color: var(--text-faint); margin-bottom: 18px; }
+  .quiz-q { font-size: 1.2rem; font-weight: 600; margin-bottom: 22px; line-height: 1.4; }
+  .quiz-options { display: flex; flex-direction: column; gap: 10px; }
+  .quiz-opt {
+    text-align: left;
+    background: var(--bg-panel-2);
+    border: 1px solid var(--line);
+    color: var(--text-primary);
+    padding: 14px 18px;
+    border-radius: 9px;
+    font-size: 0.94rem;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    font-family: var(--sans);
+  }
+  .quiz-opt:hover { border-color: var(--link-cyan); }
+  .quiz-opt.correct { background: var(--safe-green-dim); border-color: var(--safe-green); color: var(--safe-green); }
+  .quiz-opt.wrong { background: var(--alert-red-dim); border-color: var(--alert-red); color: #ffb3ba; }
+  .quiz-opt:disabled { cursor: default; }
+  .quiz-feedback { margin-top: 18px; font-size: 0.9rem; color: var(--text-dim); min-height: 24px; }
+  .quiz-footer { margin-top: 26px; display: flex; justify-content: space-between; align-items: center; }
+  .quiz-next {
+    background: var(--link-cyan);
+    color: #07090c;
+    border: none;
+    padding: 10px 22px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.88rem;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .quiz-next.show { opacity: 1; pointer-events: auto; }
+  .quiz-score-dots { display: flex; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-bright); }
+  .dot.done-correct { background: var(--safe-green); }
+  .dot.done-wrong { background: var(--alert-red); }
+
+  .quiz-result { text-align: center; padding: 20px 0; }
+  .quiz-result .big { font-family: var(--mono); font-size: 3.2rem; font-weight: 700; color: var(--safe-green); }
+  .quiz-result p { color: var(--text-dim); margin-top: 10px; }
+  .retry-btn {
+    margin-top: 22px;
+    background: transparent;
+    border: 1px solid var(--line-bright);
+    color: var(--text-primary);
+    padding: 10px 20px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.88rem;
+  }
+  .retry-btn:hover { border-color: var(--link-cyan); }
+
+  /* ───── Footer ───── */
+  footer {
+    border-top: 1px solid var(--line);
+    padding: 48px 0 64px;
+    text-align: center;
+  }
+  footer p { font-family: var(--mono); font-size: 12px; color: var(--text-faint); }
+  footer .brand-foot { color: var(--text-dim); margin-bottom: 8px; font-size: 13px; }
+
+  ::selection { background: var(--alert-red-dim); color: var(--text-primary); }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="scanlines"></div>
+<div class="rail"><div class="rail-fill" id="railFill"></div></div>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><span class="brand-dot"></span>PHISHGUARD</div>
+    <div class="module-tag">SECURITY AWARENESS</div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-eyebrow">Threat Recognition Training</div>
+    <h1>Don't take<br>the <span class="glitch">bait</span>.</h1>
+    <p class="hero-sub">Phishing is the entry point for over 90% of successful breaches. This trains you to spot the lure before you bite — recognizing fraudulent emails, fake sites, and the psychology behind them.</p>
+
+    <div class="hero-stats">
+      <div class="stat"><div class="stat-num">3.4B</div><div class="stat-label">Phishing emails sent daily, worldwide</div></div>
+      <div class="stat"><div class="stat-num">1 in 4</div><div class="stat-label">Employees who click a phishing link</div></div>
+      <div class="stat"><div class="stat-num">$4.9M</div><div class="stat-label">Avg. cost of a breach involving phishing</div></div>
+    </div>
+
+    <div class="scroll-cue">SCROLL TO BEGIN</div>
+  </section>
+
+  <!-- ANATOMY -->
+  <section id="anatomy">
+    <div class="section-head reveal">
+      <div class="eyebrow">01 — Anatomy of an Attack</div>
+      <h2>Click the suspicious parts of this email.</h2>
+      <p class="section-intro">Real phishing emails hide their tells in plain sight. Tap each highlighted element below to learn what gives it away.</p>
+    </div>
+
+    <div class="mail-frame reveal">
+      <div class="mail-bar">
+        <span></span><span></span><span></span>
+        <span class="tag">inbox — 1 unread</span>
+      </div>
+      <div class="mail-body">
+        <div class="mail-row"><b>From</b> <span class="hotspot" data-tip="from">Netflix Billing &lt;support@netflix-billing-secure.com&gt;</span></div>
+        <div class="mail-row"><b>Subject</b> <span class="hotspot" data-tip="subject">⚠ Urgent: Your account will be suspended in 24 hours</span></div>
+        <div class="mail-divider"></div>
+        <div class="mail-greeting">Dear <span class="hotspot" data-tip="greeting">Valued Customer</span>,</div>
+        <p>We were unable to process your last payment. To avoid <span class="hotspot" data-tip="urgency">immediate suspension of your account</span>, please confirm your billing details within 24 hours.</p>
+        <button class="mail-cta hotspot" data-tip="cta">Verify Account Now →</button>
+        <p style="font-size:0.82rem; color:var(--text-faint);">Link preview: <span class="hotspot" data-tip="link">hxxp://netflix-secure-verify.ru/login</span></p>
+      </div>
+    </div>
+
+    <div class="annotation-panel reveal" id="annotationPanel">
+      <div class="icon">▸</div>
+      <p class="placeholder" id="annotationText">Tap a dashed underline above to see why it's a red flag.</p>
+    </div>
+  </section>
+
+  <!-- TACTICS -->
+  <section id="tactics">
+    <div class="section-head reveal">
+      <div class="eyebrow">02 — Social Engineering</div>
+      <h2>The tactics attackers actually use.</h2>
+      <p class="section-intro">Phishing isn't a technical exploit — it's a psychological one. These are the six manipulation levers used in nearly every campaign.</p>
+    </div>
+
+    <div class="tactics-grid reveal">
+      <div class="tactic-card"><div class="tactic-num">01 / URGENCY</div><h3>Manufactured deadlines</h3><p>"Act within 24 hours" short-circuits careful thinking by triggering a fear response.</p></div>
+      <div class="tactic-card"><div class="tactic-num">02 / AUTHORITY</div><h3>Impersonating power</h3><p>Emails spoof CEOs, banks, or IT departments — people are conditioned not to question authority.</p></div>
+      <div class="tactic-card"><div class="tactic-num">03 / SCARCITY</div><h3>Limited-time framing</h3><p>"Only 3 spots left" or "offer expires today" pushes snap decisions over verification.</p></div>
+      <div class="tactic-card"><div class="tactic-num">04 / TRUST</div><h3>Borrowed credibility</h3><p>Real logos, cloned layouts, and lookalike domains exploit brand familiarity.</p></div>
+      <div class="tactic-card"><div class="tactic-num">05 / FEAR</div><h3>Threat of loss</h3><p>"Your account has been compromised" creates panic that overrides skepticism.</p></div>
+      <div class="tactic-card"><div class="tactic-num">06 / CURIOSITY</div><h3>The irresistible hook</h3><p>"You won't believe what was said about you" exploits the need to know.</p></div>
+    </div>
+  </section>
+
+  <!-- REAL WORLD -->
+  <section id="cases">
+    <div class="section-head reveal">
+      <div class="eyebrow">03 — Real-World Cases</div>
+      <h2>It's happened to companies far better resourced than yours.</h2>
+    </div>
+
+    <div class="case-list reveal">
+      <div class="case">
+        <div class="case-year">2016</div>
+        <div><h4>John Podesta / DNC Email Leak</h4><p>A spoofed Google security alert tricked a campaign chairman into resetting his password on a fake login page, leading to a massive email leak that shaped a US presidential election.</p></div>
+      </div>
+      <div class="case">
+        <div class="case-year">2020</div>
+        <div><h4>Twitter Internal Spear-Phishing</h4><p>Attackers posed as IT staff over the phone and a cloned VPN login page to trick employees into handing over credentials, hijacking high-profile accounts including Obama and Musk.</p></div>
+      </div>
+      <div class="case">
+        <div class="case-year">2021</div>
+        <div><h4>Colonial Pipeline Ransomware Entry</h4><p>A single compromised VPN password — likely obtained via phishing or credential reuse — led to a ransomware attack that shut down fuel supply across the US East Coast.</p></div>
+      </div>
+      <div class="case">
+        <div class="case-year">2023</div>
+        <div><h4>MGM Resorts Help-Desk Vishing</h4><p>Attackers called the IT help desk impersonating an employee, talking their way into a password reset — no malware needed, just a convincing voice and confidence.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BEST PRACTICES -->
+  <section id="practices">
+    <div class="section-head reveal">
+      <div class="eyebrow">04 — Defense Checklist</div>
+      <h2>Habits that stop phishing cold.</h2>
+    </div>
+
+    <div class="checklist reveal">
+      <div class="check-item"><div class="check-mark">✓</div><p><strong>Hover before you click</strong>Check the actual URL destination, not just the display text.</p></div>
+      <div class="check-item"><div class="check-mark">✓</div><p><strong>Verify the sender domain</strong>netflix-billing-secure.com is not netflix.com. Look character by character.</p></div>
+      <div class="check-item"><div class="check-mark">✓</div><p><strong>Slow down on urgency</strong>Legitimate organizations rarely demand action within hours.</p></div>
+      <div class="check-item"><div class="check-mark">✓</div><p><strong>Use a second channel</strong>Call or message the sender directly through a known, separate channel to confirm.</p></div>
+      <div class="check-item"><div class="check-mark">✓</div><p><strong>Enable MFA everywhere</strong>Even a stolen password becomes far less useful with multi-factor enabled.</p></div>
+      <div class="check-item"><div class="check-mark">✓</div><p><strong>Report, don't just delete</strong>Forward suspicious emails to your IT/security team — one report can protect the whole org.</p></div>
+    </div>
+  </section>
+
+  <!-- QUIZ -->
+  <section id="quiz">
+    <div class="section-head reveal">
+      <div class="eyebrow">05 — Knowledge Check</div>
+      <h2>Test what you've learned.</h2>
+      <p class="section-intro">Five quick scenarios. No pressure — just see how sharp your eye has gotten.</p>
+    </div>
+
+    <div class="quiz-card reveal" id="quizCard"></div>
+  </section>
+
+  <footer>
+    <div class="brand-foot">PHISHGUARD — Security Awareness Training</div>
+  </footer>
+
+</div>
+
+<script>
+  // ── Scroll progress + reveal ──────────────────────────────
+  const railFill = document.getElementById('railFill');
+  function updateRail() {
+    const scrolled = window.scrollY;
+    const max = document.body.scrollHeight - window.innerHeight;
+    railFill.style.width = (scrolled / max * 100) + '%';
+  }
+  window.addEventListener('scroll', updateRail);
+  updateRail();
+
+  const revealEls = document.querySelectorAll('.reveal');
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+  }, { threshold: 0.12 });
+  revealEls.forEach(el => io.observe(el));
+
+  // ── Email hotspot annotations ──────────────────────────────
+  const tips = {
+    from: "Spoofed domain. 'netflix-billing-secure.com' is NOT netflix.com — attackers register lookalike domains to appear legitimate at a glance.",
+    subject: "Urgency + threat. Words like 'urgent' and 'suspended' are designed to trigger panic and bypass careful reading.",
+    greeting: "Generic salutation. Real companies you have an account with usually know — and use — your actual name.",
+    urgency: "Manufactured deadline. The artificial 24-hour window pressures you into acting before you think to verify.",
+    cta: "Disguised link. Buttons hide the real destination URL — always hover or long-press to preview before clicking.",
+    link: "Suspicious TLD + obfuscation. A '.ru' domain pretending to be Netflix, plus 'hxxp' shows this was defanged for safe display — a major red flag in the wild."
+  };
+
+  document.querySelectorAll('.hotspot').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      document.querySelectorAll('.hotspot').forEach(h => h.classList.remove('active'));
+      el.classList.add('active');
+      const key = el.dataset.tip;
+      document.getElementById('annotationText').textContent = tips[key];
+      document.getElementById('annotationText').classList.remove('placeholder');
+    });
+  });
+
+  // ── Quiz engine ──────────────────────────────────────────
+  const questions = [
+    {
+      q: "You receive an email from 'paypal-support@paypa1.com' asking you to confirm your password. What's the biggest red flag?",
+      options: [
+        "The email has a logo in it",
+        "The domain uses a '1' instead of an 'l' — a lookalike domain",
+        "It was sent in the morning",
+        "It includes a customer service number"
+      ],
+      correct: 1,
+      explain: "Lookalike domains (paypa1.com vs paypal.com) are a classic technique — always read domains character by character."
+    },
+    {
+      q: "Your 'CEO' emails you from a personal Gmail address asking you to urgently wire money before a meeting. What should you do?",
+      options: [
+        "Wire it immediately — it's the CEO",
+        "Reply asking for more details over email",
+        "Verify via a separate channel (phone call) before acting",
+        "Forward it to a coworker to decide"
+      ],
+      correct: 2,
+      explain: "This is classic CEO/BEC fraud. Always verify unusual financial requests through a separate, known communication channel — never just by replying to the same email."
+    },
+    {
+      q: "A link's display text says 'www.yourbank.com' but hovering shows it actually points to 'yourbank.verify-secure.net'. This is called:",
+      options: [
+        "A redirect loop",
+        "URL masking / link spoofing",
+        "A broken hyperlink",
+        "A bookmarklet"
+      ],
+      correct: 1,
+      explain: "Attackers mask the real destination behind familiar-looking display text — hovering (or long-pressing on mobile) reveals the true URL."
+    },
+    {
+      q: "What is 'vishing'?",
+      options: [
+        "Phishing via video calls only",
+        "A virus that auto-forwards phishing emails",
+        "Voice-based phishing, e.g. a fake IT help-desk call",
+        "Phishing that targets VPN users specifically"
+      ],
+      correct: 2,
+      explain: "Vishing uses phone calls (voice) to manipulate victims — like the MGM Resorts breach, where attackers called the help desk impersonating an employee."
+    },
+    {
+      q: "Which of these is the SAFEST first response to a suspicious email asking you to 'verify your account'?",
+      options: [
+        "Click the link to see if it looks real",
+        "Reply to ask if it's legitimate",
+        "Go directly to the official site by typing the URL yourself, or use a saved bookmark",
+        "Forward it to a friend for a second opinion"
+      ],
+      correct: 2,
+      explain: "Never trust links in suspicious emails — navigate to the official site independently (typed URL or bookmark) to check your account status."
+    }
+  ];
+
+  let current = 0;
+  let score = 0;
+  let answers = [];
+
+  function renderQuiz() {
+    const card = document.getElementById('quizCard');
+
+    if (current >= questions.length) {
+      card.innerHTML = `
+        <div class="quiz-result">
+          <div class="big">${score}/${questions.length}</div>
+          <p>${score === questions.length ? "Sharp eyes — you caught every red flag." : score >= 3 ? "Solid instincts. Review the misses below." : "Worth a second pass through the module above."}</p>
+          <button class="retry-btn" onclick="restartQuiz()">Try again</button>
+        </div>
+      `;
+      return;
+    }
+
+    const qData = questions[current];
+    const dots = questions.map((_, i) => {
+      let cls = 'dot';
+      if (i < current) cls += answers[i] ? ' done-correct' : ' done-wrong';
+      return `<span class="${cls}"></span>`;
+    }).join('');
+
+    card.innerHTML = `
+      <div class="quiz-progress">QUESTION ${current + 1} OF ${questions.length}</div>
+      <div class="quiz-q">${qData.q}</div>
+      <div class="quiz-options">
+        ${qData.options.map((opt, i) => `<button class="quiz-opt" data-i="${i}">${opt}</button>`).join('')}
+      </div>
+      <div class="quiz-feedback" id="quizFeedback"></div>
+      <div class="quiz-footer">
+        <div class="quiz-score-dots">${dots}</div>
+        <button class="quiz-next" id="quizNext">Next →</button>
+      </div>
+    `;
+
+    card.querySelectorAll('.quiz-opt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const i = parseInt(btn.dataset.i);
+        const isCorrect = i === qData.correct;
+        card.querySelectorAll('.quiz-opt').forEach(b => b.disabled = true);
+        btn.classList.add(isCorrect ? 'correct' : 'wrong');
+        if (!isCorrect) {
+          card.querySelector(`[data-i="${qData.correct}"]`).classList.add('correct');
+        }
+        document.getElementById('quizFeedback').textContent = qData.explain;
+        answers[current] = isCorrect;
+        if (isCorrect) score++;
+        document.getElementById('quizNext').classList.add('show');
+      });
+    });
+
+    document.getElementById('quizNext').addEventListener('click', () => {
+      current++;
+      renderQuiz();
+    });
+  }
+
+  function restartQuiz() {
+    current = 0; score = 0; answers = [];
+    renderQuiz();
+  }
+
+  renderQuiz();
+</script>
+
+</body>
+</html>
